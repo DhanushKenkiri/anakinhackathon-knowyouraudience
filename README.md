@@ -1,5 +1,10 @@
 # SignalAI — Multi-Agent Go-To-Market Intelligence
 
+the app is live and working at
+https://signalai-frontend-660527428687.us-central1.run.app/
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/8f097efc-dc2c-47f5-b164-9d676c16e166" />
+
+
 SignalAI helps founders find customers who are *already* describing the pain their
 product solves. Instead of manually combing Reddit, X, Quora and Hacker News, SignalAI
 runs an orchestrated team of specialized AI agents that discover the highest-value
