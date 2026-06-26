@@ -1,0 +1,6 @@
+a2a-sdk[http-server]>=0.3.0,<1.0.0
+click>=8.1
+uvicorn>=0.30
+google-genai>=2.10.0
+pydantic>=2.7
+httpx>=0.28
