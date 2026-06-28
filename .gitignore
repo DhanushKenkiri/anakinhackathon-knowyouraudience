@@ -42,3 +42,6 @@ npm-debug.log*
 # Local Nasiko / infra notes
 *.local.env
 nasiko-creds.env
+
+# local build/publish artifacts
+.publish-backend/
