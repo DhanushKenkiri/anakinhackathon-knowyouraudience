@@ -1,45 +1,61 @@
 "use client";
-import { motion } from "framer-motion";
+
+import { CountUp } from "@/components/reactbits/CountUp";
+
+function scoreColor(score: number) {
+  if (score >= 75) return "#059669";
+  if (score >= 50) return "#2563eb";
+  if (score >= 25) return "#d97706";
+  return "#dc2626";
+}
 
 export function ScoreRing({
   score,
-  size = 132,
-  label = "GTM Score",
+  size = 116,
+  label = "GTM score",
 }: {
   score: number;
   size?: number;
   label?: string;
 }) {
-  const stroke = 10;
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
+  const stroke = 9;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
   const pct = Math.max(0, Math.min(100, Math.round(score)));
-  const offset = c - (pct / 100) * c;
-  const color = pct >= 75 ? "#34d399" : pct >= 50 ? "#818cf8" : pct >= 25 ? "#fbbf24" : "#f87171";
+  const offset = circumference - (pct / 100) * circumference;
+
   return (
     <div
       className="relative inline-flex items-center justify-center"
       style={{ width: size, height: size }}
     >
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="#27272a" strokeWidth={stroke} fill="none" />
-        <motion.circle
+      <svg width={size} height={size} className="-rotate-90" aria-hidden>
+        <circle
           cx={size / 2}
           cy={size / 2}
-          r={r}
-          stroke={color}
+          r={radius}
+          stroke="#e4e7ec"
+          strokeWidth={stroke}
+          fill="none"
+        />
+        <circle
+          className="score-arc"
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={scoreColor(pct)}
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"
-          strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 1.2, ease: "easeOut" }}
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
         />
       </svg>
       <div className="absolute flex flex-col items-center">
-        <span className="text-3xl font-bold text-zinc-50">{pct}</span>
-        <span className="text-[10px] uppercase tracking-wider text-zinc-500">{label}</span>
+        <CountUp to={pct} duration={0.9} className="tabular text-3xl font-semibold text-zinc-950" />
+        <span className="mt-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+          {label}
+        </span>
       </div>
     </div>
   );

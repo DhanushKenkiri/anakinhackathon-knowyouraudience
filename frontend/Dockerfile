@@ -1,7 +1,9 @@
 # ---- build ----
 FROM node:22-slim AS builder
 WORKDIR /app
-ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 COPY package.json package-lock.json ./
 # npm install (not ci) so Linux-native optional deps (tailwind oxide / lightningcss)
 # resolve even though the lockfile was generated on Windows.

@@ -6,9 +6,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "SignalAI — Multi-Agent GTM Intelligence",
+  title: "knowyouraudience.ai - Audience Intelligence",
   description:
-    "SignalAI dispatches a team of AI agents to find the highest-intent customer conversations across Reddit, X, Quora and Hacker News — and tells you exactly what to say.",
+    "knowyouraudience.ai finds public demand signals, buying intent, and outreach angles from a startup URL or product brief.",
 };
 
 export default function RootLayout({

@@ -3,29 +3,23 @@ import { cn } from "@/lib/utils";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn(
-        "rounded-2xl border border-zinc-800/80 bg-zinc-900/40 backdrop-blur-sm",
-        className,
-      )}
+    <section
+      className={cn("rounded-lg border border-zinc-200 bg-white shadow-sm", className)}
       {...props}
     />
   );
 }
 
 export function CardHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col gap-1 p-5 pb-3", className)} {...props} />;
+  return <div className={cn("border-b border-zinc-100 px-4 py-3", className)} {...props} />;
 }
 
 export function CardTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3
-      className={cn("text-sm font-semibold tracking-tight text-zinc-100", className)}
-      {...props}
-    />
+    <h3 className={cn("text-sm font-semibold text-zinc-950", className)} {...props} />
   );
 }
 
 export function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-5 pt-0", className)} {...props} />;
+  return <div className={cn("p-4", className)} {...props} />;
 }
