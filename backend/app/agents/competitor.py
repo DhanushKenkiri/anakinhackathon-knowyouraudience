@@ -1,6 +1,8 @@
 """Agent 4 — Competitor Opportunity (scout: find replacement openings)."""
 from __future__ import annotations
 
+import asyncio
+
 from ..schemas import CompetitorResults, ProductIntelligence
 from ..search import get_search_provider
 from .runtime import make_agent, run_structured_async
@@ -21,7 +23,9 @@ async def run(product: ProductIntelligence) -> CompetitorResults:
     provider = get_search_provider()
     base = product.keywords[:5] or ["this category"]
     queries = [f"alternative to {k}" for k in base] + [f"better than {k}" for k in base[:3]]
-    raw = provider.search(queries, sources=["reddit", "x", "quora", "hackernews"], limit=14)
+    raw = await asyncio.to_thread(
+        provider.search, queries, ["reddit", "x", "quora", "hackernews"], 14
+    )
     raw_block = "\n".join(
         f"- [{r.source}] {r.community} | {r.title} | {r.url} | {r.snippet}" for r in raw
     )

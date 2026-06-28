@@ -1,7 +1,8 @@
-"""Shared ADK runtime: build agents and run them to structured JSON.
+"""Shared agent runtime: build specialist agents and run them to structured JSON.
 
-Uses the exact InMemoryRunner path verified against Vertex AI. Each specialist
-is a real, independent google.adk LlmAgent with its own prompt/responsibility.
+Each specialist is an independent agent with its own system prompt / responsibility,
+executed against AWS Bedrock (Amazon Nova) via the Converse API. The orchestrator
+coordinates them; this module is the single place the LLM is invoked.
 """
 from __future__ import annotations
 
@@ -9,16 +10,14 @@ import asyncio
 import json
 import random
 import re
+from dataclasses import dataclass
 from typing import Type, TypeVar
 
-from google.adk.agents import LlmAgent
-from google.adk.runners import InMemoryRunner
-from google.genai import types
+import boto3
+from botocore.config import Config as BotoConfig
 from pydantic import BaseModel
 
-from ..config import configure_vertex_env, settings
-
-configure_vertex_env()
+from ..config import settings
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -28,46 +27,84 @@ _JSON_RULES = (
 )
 
 
-def make_agent(name: str, instruction: str, description: str = "", tools=None) -> LlmAgent:
-    return LlmAgent(
+@dataclass
+class Agent:
+    """A specialist agent: a name, a system instruction, and the model it runs on."""
+
+    name: str
+    instruction: str
+    description: str = ""
+    model_id: str = ""
+
+
+def make_agent(
+    name: str,
+    instruction: str,
+    description: str = "",
+    tools=None,  # accepted for call-site compatibility; Nova agents fetch context directly
+    model_id: str | None = None,
+) -> Agent:
+    return Agent(
         name=name,
-        model=settings.gemini_model,
-        description=description or name,
         instruction=instruction + _JSON_RULES,
-        tools=tools or [],
+        description=description or name,
+        model_id=model_id or settings.bedrock_model,
     )
 
 
-# Serialize Gemini calls so the multi-agent burst stays within Vertex per-minute
-# quota. Concurrency is configurable; 1 is safest on a fresh project.
+# A single shared Bedrock client (thread-safe for invoke calls).
+_BEDROCK = None
+
+
+def _client():
+    global _BEDROCK
+    if _BEDROCK is None:
+        _BEDROCK = boto3.client(
+            "bedrock-runtime",
+            region_name=settings.aws_region,
+            config=BotoConfig(
+                retries={"max_attempts": 3, "mode": "standard"},
+                read_timeout=120,
+                connect_timeout=10,
+            ),
+        )
+    return _BEDROCK
+
+
+# Serialize the multi-agent burst within the account's per-minute Bedrock quota.
 _LLM_GATE = asyncio.Semaphore(max(1, settings.llm_concurrency))
 
-_RETRYABLE = ("RESOURCE_EXHAUSTED", "429", "503", "UNAVAILABLE", "DEADLINE_EXCEEDED")
+_RETRYABLE = (
+    "ThrottlingException",
+    "TooManyRequestsException",
+    "429",
+    "ServiceUnavailableException",
+    "ModelTimeoutException",
+    "InternalServerException",
+)
 
 
-async def _invoke_once(agent: LlmAgent, user_input: str) -> str:
-    runner = InMemoryRunner(agent=agent, app_name=agent.name)
-    session = await runner.session_service.create_session(app_name=agent.name, user_id="signalai")
-    msg = types.Content(role="user", parts=[types.Part(text=user_input)])
-    chunks: list[str] = []
-    async for event in runner.run_async(user_id="signalai", session_id=session.id, new_message=msg):
-        if event.is_final_response() and event.content and event.content.parts:
-            for part in event.content.parts:
-                if getattr(part, "text", None):
-                    chunks.append(part.text)
-    return "".join(chunks).strip()
+def _converse_sync(agent: Agent, user_input: str) -> str:
+    resp = _client().converse(
+        modelId=agent.model_id,
+        system=[{"text": agent.instruction}],
+        messages=[{"role": "user", "content": [{"text": user_input}]}],
+        inferenceConfig={"maxTokens": 4096, "temperature": 0.3, "topP": 0.9},
+    )
+    parts = resp["output"]["message"]["content"]
+    return "".join(p.get("text", "") for p in parts).strip()
 
 
-async def run_text_async(agent: LlmAgent, user_input: str, max_attempts: int = 6) -> str:
+async def run_text_async(agent: Agent, user_input: str, max_attempts: int = 6) -> str:
     last_err: Exception | None = None
     for attempt in range(max_attempts):
         try:
             async with _LLM_GATE:
-                return await _invoke_once(agent, user_input)
-        except Exception as exc:  # backoff on quota / transient errors
+                return await asyncio.to_thread(_converse_sync, agent, user_input)
+        except Exception as exc:  # backoff on throttling / transient errors
             if any(tok in str(exc) for tok in _RETRYABLE):
                 last_err = exc
-                await asyncio.sleep(min(60, 5 * (2 ** attempt)) + random.uniform(0, 1.5))
+                await asyncio.sleep(min(40, 2 * (2 ** attempt)) + random.uniform(0, 1.5))
                 continue
             raise
     raise last_err if last_err else RuntimeError("LLM call failed")
@@ -84,7 +121,7 @@ def extract_json(text: str) -> dict:
     return json.loads(text)
 
 
-async def run_structured_async(agent: LlmAgent, user_input: str, schema: Type[T]) -> T:
+async def run_structured_async(agent: Agent, user_input: str, schema: Type[T]) -> T:
     raw = await run_text_async(agent, user_input)
     try:
         return schema.model_validate(extract_json(raw))
@@ -93,6 +130,7 @@ async def run_structured_async(agent: LlmAgent, user_input: str, schema: Type[T]
         fixer = make_agent(
             f"{agent.name}_json_fixer",
             "You repair malformed output into valid JSON. Output the corrected JSON only.",
+            model_id=settings.bedrock_model_fast,
         )
         raw2 = await run_text_async(fixer, raw)
         return schema.model_validate(extract_json(raw2))

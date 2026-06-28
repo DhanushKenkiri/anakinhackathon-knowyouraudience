@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "anakin": {
+      "command": "npx",
+      "args": ["-y", "@anakin-io/mcp"],
+      "env": {
+        "ANAKIN_API_KEY": "${ANAKIN_API_KEY}"
+      }
+    }
+  }
+}

@@ -1,6 +1,8 @@
 """Agent 2 — Community Discovery (scout: collect relevant public discussions)."""
 from __future__ import annotations
 
+import asyncio
+
 from ..schemas import CommunityResults, ProductIntelligence
 from ..search import get_search_provider
 from .runtime import make_agent, run_structured_async
@@ -20,7 +22,9 @@ JSON schema:
 async def run(product: ProductIntelligence) -> CommunityResults:
     provider = get_search_provider()
     queries = (product.keywords or []) + (product.pain_points or [])
-    raw = provider.search(queries[:10], sources=["reddit", "x", "quora", "hackernews"], limit=18)
+    raw = await asyncio.to_thread(
+        provider.search, queries[:10], ["reddit", "x", "quora", "hackernews"], 18
+    )
     raw_block = "\n".join(
         f"- [{r.source}] {r.community} | {r.title} | {r.url} | {r.snippet} "
         f"(engagement={r.engagement}, age_days={r.age_days})"

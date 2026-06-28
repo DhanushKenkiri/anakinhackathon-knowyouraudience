@@ -1,19 +1,19 @@
 [project]
-name = "signalai-backend"
-version = "0.1.0"
-description = "SignalAI — multi-agent GTM intelligence backend (FastAPI + Google ADK + Gemini 2.5 Flash on Vertex AI)"
+name = "knowyouraudience-backend"
+version = "0.2.0"
+description = "knowyouraudience.ai - multi-agent GTM intelligence backend (FastAPI + AWS Bedrock/Amazon Nova + anakin.io scraping)"
 requires-python = ">=3.12,<3.14"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
-    "google-adk>=2.3.0",
-    "google-genai>=2.10.0",
+    "boto3>=1.34",
     "pydantic>=2.7",
     "pydantic-settings>=2.3",
     "httpx>=0.27",
     "python-multipart>=0.0.9",
     "sse-starlette>=2.1",
     "beautifulsoup4>=4.12",
+    "ddgs>=9.0",
 ]
 
 [dependency-groups]

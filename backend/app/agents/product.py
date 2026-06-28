@@ -1,9 +1,12 @@
 """Agent 1 — Product Intelligence (scout: gather raw signal about the product)."""
 from __future__ import annotations
 
+import asyncio
+
 import httpx
 from bs4 import BeautifulSoup
 
+from .. import anakin_client as anakin
 from ..schemas import AnalyzeRequest, ProductIntelligence
 from .runtime import make_agent, run_structured_async
 
@@ -28,7 +31,7 @@ JSON schema:
 async def _fetch_page_text(url: str) -> str:
     try:
         async with httpx.AsyncClient(
-            timeout=12, follow_redirects=True, headers={"User-Agent": "SignalAI/1.0"}
+            timeout=12, follow_redirects=True, headers={"User-Agent": "knowyouraudience.ai/1.0"}
         ) as client:
             resp = await client.get(url)
             soup = BeautifulSoup(resp.text, "html.parser")
@@ -39,6 +42,18 @@ async def _fetch_page_text(url: str) -> str:
         return ""
 
 
+async def _scrape_page(url: str) -> str:
+    """Prefer the anakin Universal Scraper (clean markdown, zero-block); fall back to httpx."""
+    if anakin.configured():
+        try:
+            md = await asyncio.to_thread(anakin.scrape_markdown, url)
+            if md:
+                return md[:8000]
+        except Exception:
+            pass
+    return await _fetch_page_text(url)
+
+
 async def run(req: AnalyzeRequest) -> ProductIntelligence:
     agent = make_agent(
         "product_intelligence",
@@ -47,7 +62,7 @@ async def run(req: AnalyzeRequest) -> ProductIntelligence:
     )
     parts = [req.as_prompt()]
     if req.url:
-        page = await _fetch_page_text(req.url)
+        page = await _scrape_page(req.url)
         if page:
             parts.append(f"\n\nLanding page content (truncated):\n{page}")
     return await run_structured_async(agent, "\n".join(parts), ProductIntelligence)

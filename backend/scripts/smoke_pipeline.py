@@ -1,4 +1,4 @@
-"""Run the full pipeline once and print streamed events (local Vertex smoke test).
+"""Run the full pipeline once and print streamed events.
 
 Usage:  python -m scripts.smoke_pipeline "https://example-startup.com"
 """

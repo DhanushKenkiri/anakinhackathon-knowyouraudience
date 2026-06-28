@@ -1,1 +1,1 @@
-"""SignalAI backend package."""
+"""knowyouraudience.ai backend package."""
